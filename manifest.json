@@ -1,0 +1,17 @@
+{
+  "name": "Sketch Helper",
+  "short_name": "SketchHelper",
+  "description": "Lightweight local reference slideshow, dual independent timers, finished list, and daily sketch notebook.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#121316",
+  "theme_color": "#141518",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
