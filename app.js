@@ -87,11 +87,22 @@
     }
   }
 
-  // --- File Sync State ---
+  // --- File Sync & Loop State ---
   let linkedFileHandle = null;
   let saveTimerId = null;
+  let tickIntervalId = null;
   let audioCtx = null;
   let toastTimerId = null;
+
+  function syncTickLoop() {
+    const needsTick = intervalTimer.running || longTimer.running;
+    if (needsTick && !tickIntervalId) {
+      tickIntervalId = setInterval(tickTimers, 250);
+    } else if (!needsTick && tickIntervalId) {
+      clearInterval(tickIntervalId);
+      tickIntervalId = null;
+    }
+  }
 
   // --- DOM Elements ---
   const $ = (id) => document.getElementById(id);
@@ -643,12 +654,14 @@
       intervalTimer.running = true;
       intervalTimer.lastTick = performance.now();
       el.intervalPlayPauseBtn.textContent = 'Pause';
+      syncTickLoop();
     }
   }
 
   function pauseIntervalTimer() {
     intervalTimer.running = false;
     el.intervalPlayPauseBtn.textContent = 'Start';
+    syncTickLoop();
   }
 
   function renderIntervalTimerUI() {
@@ -697,6 +710,7 @@
     el.longStartPauseBtn.textContent = 'Start';
     renderLongTimerUI();
     saveLongTimerState();
+    syncTickLoop();
   }
 
   function toggleLongTimer() {
@@ -710,10 +724,12 @@
       }
       longTimer.running = true;
       longTimer.lastTick = performance.now();
+      longTimer.lastSavedAt = longTimer.lastTick;
       el.longStartPauseBtn.textContent = 'Pause';
     }
     renderLongTimerUI();
     saveLongTimerState();
+    syncTickLoop();
   }
 
   function resetLongTimer() {
@@ -723,6 +739,7 @@
     el.longStartPauseBtn.textContent = 'Start';
     renderLongTimerUI();
     saveLongTimerState();
+    syncTickLoop();
   }
 
   function renderLongTimerUI() {
@@ -794,15 +811,14 @@
           showToast('Session timer complete! Click "+ Log to Today" to save.');
         }
         saveLongTimerState();
-      } else if (now - longTimer.lastSavedAt >= 3000) {
+        syncTickLoop();
+      } else if (now - longTimer.lastSavedAt >= 5 * 60 * 1000) {
         longTimer.lastSavedAt = now;
         saveLongTimerState();
       }
       renderLongTimerUI();
     }
   }
-
-  setInterval(tickTimers, 200);
 
   // --- Finished List ---
   function updateMarkFinishedButton() {
