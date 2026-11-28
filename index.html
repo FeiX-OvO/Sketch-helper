@@ -19,35 +19,23 @@
           <span class="brand-name">Sketch Helper</span>
         </div>
 
-        <div class="folder-controls">
-          <button id="pickFolderBtn" class="btn btn-primary" title="Select reference image folder (scans subfolders)">
-            <span>Folder</span>
-          </button>
-          <input id="fallbackFolderInput" type="file" webkitdirectory directory multiple hidden />
-          <select id="subfolderSelect" class="select-input" title="Filter by subfolder" disabled>
-            <option value="__ALL__">All Folders (0)</option>
-          </select>
-        </div>
+        <!-- Two Main App Tabs -->
+        <nav class="main-tabs" aria-label="Main views">
+          <button class="main-tab-btn active" data-view="references">References</button>
+          <button class="main-tab-btn" data-view="session">Session &amp; Notes</button>
+        </nav>
       </div>
 
-      <!-- Independent Long Session Timer (Always Visible) -->
-      <div class="long-timer-bar" aria-label="Long Session Timer">
-        <span class="pill-label">Session</span>
-        <div class="mode-toggle" title="Switch between Countdown and Stopwatch">
-          <button id="longModeCountdown" class="mode-btn active" data-mode="countdown">Down</button>
-          <button id="longModeStopwatch" class="mode-btn" data-mode="stopwatch">Up</button>
-        </div>
-        <div id="longDurationWrap" class="inline-duration">
-          <input id="longMinutesInput" type="number" min="1" max="600" value="30" class="num-input" title="Target minutes" />
-          <span class="unit">m</span>
-        </div>
-        <div id="longTimerDisplay" class="timer-display long-display">30:00</div>
-        <button id="longStartPauseBtn" class="btn btn-accent btn-sm" title="Start or pause session timer">Start</button>
-        <button id="longResetBtn" class="btn btn-ghost btn-sm" title="Reset session timer">Reset</button>
-        <button id="logTimeBtn" class="btn btn-ghost btn-sm" title="Add elapsed session time to today's notebook">+ Log</button>
+      <!-- Compact Live Timer Status (Always visible when switching tabs) -->
+      <div class="topbar-center">
+        <button id="miniSessionPill" class="mini-timer-pill" title="Jump to Session & Notes">
+          <span class="pill-label">Session</span>
+          <span id="miniLongDisplay" class="timer-display mini-display">00:30:00</span>
+          <span id="miniLongState" class="mini-state">Paused</span>
+        </button>
       </div>
 
-      <!-- Data Sync & Sidebar Toggle -->
+      <!-- Data Sync Controls -->
       <div class="topbar-right">
         <button id="linkJsonBtn" class="btn btn-ghost btn-sm" title="Link a local sketch-data.json file for automatic saving">
           <span class="status-dot" id="syncDot"></span>
@@ -56,93 +44,151 @@
         <button id="exportJsonBtn" class="btn btn-ghost btn-sm" title="Download sketch-data.json">Export</button>
         <button id="importJsonBtn" class="btn btn-ghost btn-sm" title="Import sketch-data.json">Import</button>
         <input id="importJsonInput" type="file" accept=".json,application/json" hidden />
-        <button id="toggleSidebarBtn" class="btn btn-ghost btn-sm" title="Toggle Notebook & Finished panel">Panel</button>
       </div>
     </header>
 
-    <!-- Main Workspace -->
-    <main class="workspace">
-      <!-- Reference Viewer Stage -->
-      <section class="stage-column">
-        <div class="stage-meta">
-          <div class="file-info">
-            <span id="imageCounter" class="counter-badge">0 / 0</span>
-            <span id="currentFileName" class="file-path" title="">No folder loaded</span>
-          </div>
-          <div class="stage-tools">
-            <button id="markFinishedBtn" class="btn btn-finish btn-sm" disabled title="Mark current reference as finished (F)">
-              Mark Finished
-            </button>
-            <button id="flipBtn" class="btn btn-ghost btn-sm" title="Flip horizontally (H)">Flip</button>
-            <button id="grayBtn" class="btn btn-ghost btn-sm" title="Toggle grayscale (G)">B&amp;W</button>
-            <button id="chimeBtn" class="btn btn-ghost btn-sm active" title="Play sound chime when image switches">Chime</button>
-          </div>
-        </div>
-
-        <div class="canvas-area" id="canvasArea">
-          <div id="emptyState" class="empty-state">
-            <div class="empty-card">
-              <h2>Load your reference folder</h2>
-              <p>Select a folder like <code>Figure</code> — all subfolders are scanned automatically.</p>
-              <button id="emptyPickFolderBtn" class="btn btn-primary">Choose Image Folder</button>
-              <p class="hint">Shortcuts: <kbd>Space</kbd> Play/Pause &middot; <kbd>&larr;</kbd>/<kbd>&rarr;</kbd> Prev/Next &middot; <kbd>F</kbd> Mark Finished &middot; <kbd>H</kbd> Flip &middot; <kbd>G</kbd> B&amp;W</p>
-            </div>
-          </div>
-          <img id="refImage" class="ref-image hidden" alt="Sketch reference" />
-          <div class="progress-track">
-            <div id="intervalProgressBar" class="progress-fill"></div>
-          </div>
-        </div>
-
-        <!-- Reference Interval Timer Controls -->
-        <div class="interval-bar" aria-label="Reference Interval Timer">
-          <div class="interval-left">
-            <span class="pill-label">Ref Timer</span>
-            <div class="preset-group">
-              <button class="preset-btn" data-sec="30">30s</button>
-              <button class="preset-btn active" data-sec="60">1m</button>
-              <button class="preset-btn" data-sec="300">5m</button>
-              <button class="preset-btn" data-sec="600">10m</button>
-            </div>
-            <div class="inline-duration">
-              <input id="customIntervalMin" type="number" min="0" max="120" value="1" class="num-input" title="Minutes" />
-              <span class="unit">m</span>
-              <input id="customIntervalSec" type="number" min="0" max="59" value="0" class="num-input" title="Seconds" />
-              <span class="unit">s</span>
-            </div>
-          </div>
-
-          <div class="interval-center">
-            <button id="prevBtn" class="btn btn-ghost" disabled title="Previous image (&larr;)">&larr;</button>
-            <div id="intervalTimerDisplay" class="timer-display interval-display">01:00</div>
-            <button id="intervalPlayPauseBtn" class="btn btn-primary" disabled title="Play or pause interval slideshow (Space)">Start</button>
-            <button id="nextBtn" class="btn btn-ghost" disabled title="Next image (&rarr;)">&rarr;</button>
-          </div>
-
-          <div class="interval-right">
-            <label class="checkbox-label" title="Randomize image order">
-              <input type="checkbox" id="shuffleCheck" />
-              <span>Shuffle</span>
-            </label>
-            <label class="checkbox-label" title="Skip images already in your Finished list">
-              <input type="checkbox" id="hideFinishedCheck" />
-              <span>Hide done</span>
-            </label>
-          </div>
-        </div>
-      </section>
-
-      <!-- Right Sidebar: Daily Notebook & Finished List -->
-      <aside class="sidebar" id="sidebar">
-        <div class="sidebar-tabs">
-          <button class="tab-btn active" data-tab="notebook">Daily Notebook</button>
-          <button class="tab-btn" data-tab="finished">
-            Finished <span id="finishedCountBadge" class="count-pill">0</span>
+    <!-- VIEW 1: References (Images + Reference Interval Timer) -->
+    <main class="view-panel active" id="view-references">
+      <div class="stage-meta">
+        <div class="folder-controls">
+          <button id="pickFolderBtn" class="btn btn-primary btn-sm" title="Select reference image folder (scans subfolders)">
+            Folder
           </button>
+          <input id="fallbackFolderInput" type="file" webkitdirectory directory multiple hidden />
+          <select id="subfolderSelect" class="select-input" title="Filter by subfolder" disabled>
+            <option value="__ALL__">All Folders (0)</option>
+          </select>
         </div>
 
-        <!-- Daily Notebook Panel -->
-        <div class="tab-panel active" id="tab-notebook">
+        <div class="file-info">
+          <span id="imageCounter" class="counter-badge">0 / 0</span>
+          <span id="currentFileName" class="file-path" title="">No folder loaded</span>
+        </div>
+
+        <div class="stage-tools">
+          <button id="markFinishedBtn" class="btn btn-finish btn-sm" disabled title="Mark current reference as finished (F)">
+            Mark Finished
+          </button>
+          <button id="flipBtn" class="btn btn-ghost btn-sm" title="Flip horizontally (H)">Flip</button>
+          <button id="grayBtn" class="btn btn-ghost btn-sm" title="Toggle grayscale (G)">B&amp;W</button>
+          <button id="chimeBtn" class="btn btn-ghost btn-sm active" title="Play sound chime when image switches">Chime</button>
+        </div>
+      </div>
+
+      <div class="canvas-area" id="canvasArea">
+        <div id="emptyState" class="empty-state">
+          <div class="empty-card">
+            <h2>Load your reference folder</h2>
+            <p>Select a folder like <code>Figure</code> — all subfolders are scanned automatically.</p>
+            <button id="emptyPickFolderBtn" class="btn btn-primary">Choose Image Folder</button>
+            <p class="hint">Shortcuts: <kbd>Space</kbd> Play/Pause &middot; <kbd>&larr;</kbd>/<kbd>&rarr;</kbd> Prev/Next &middot; <kbd>F</kbd> Mark Finished &middot; <kbd>H</kbd> Flip &middot; <kbd>G</kbd> B&amp;W</p>
+          </div>
+        </div>
+        <img id="refImage" class="ref-image hidden" alt="Sketch reference" />
+        <div class="progress-track">
+          <div id="intervalProgressBar" class="progress-fill"></div>
+        </div>
+      </div>
+
+      <!-- Reference Interval Timer Controls -->
+      <div class="interval-bar" aria-label="Reference Interval Timer">
+        <div class="interval-left">
+          <span class="pill-label">Ref Timer</span>
+          <div class="preset-group">
+            <button class="preset-btn" data-sec="30">30s</button>
+            <button class="preset-btn active" data-sec="60">1m</button>
+            <button class="preset-btn" data-sec="300">5m</button>
+            <button class="preset-btn" data-sec="600">10m</button>
+          </div>
+          <div class="inline-duration">
+            <input id="customIntervalMin" type="number" min="0" max="120" value="1" class="num-input" title="Minutes" />
+            <span class="unit">m</span>
+            <input id="customIntervalSec" type="number" min="0" max="59" value="0" class="num-input" title="Seconds" />
+            <span class="unit">s</span>
+          </div>
+        </div>
+
+        <div class="interval-center">
+          <button id="prevBtn" class="btn btn-ghost" disabled title="Previous image (&larr;)">&larr;</button>
+          <div id="intervalTimerDisplay" class="timer-display interval-display">01:00</div>
+          <button id="intervalPlayPauseBtn" class="btn btn-primary" disabled title="Play or pause interval slideshow (Space)">Start</button>
+          <button id="nextBtn" class="btn btn-ghost" disabled title="Next image (&rarr;)">&rarr;</button>
+        </div>
+
+        <div class="interval-right">
+          <label class="checkbox-label" title="Randomize image order">
+            <input type="checkbox" id="shuffleCheck" />
+            <span>Shuffle</span>
+          </label>
+          <label class="checkbox-label" title="Skip images already in your Finished list">
+            <input type="checkbox" id="hideFinishedCheck" />
+            <span>Hide done</span>
+          </label>
+        </div>
+      </div>
+    </main>
+
+    <!-- VIEW 2: Session & Notes (Image-Free: Long Timer, Daily Notebook, Finished List) -->
+    <main class="view-panel" id="view-session">
+      <div class="session-grid">
+        <!-- Left Column: Long Session Timer + Finished List -->
+        <div class="session-left">
+          <section class="card long-timer-card" aria-label="Long Session Timer">
+            <div class="card-header">
+              <h2>Long Session Timer</h2>
+              <div class="mode-toggle" title="Switch between Countdown and Stopwatch">
+                <button id="longModeCountdown" class="mode-btn active" data-mode="countdown">Countdown</button>
+                <button id="longModeStopwatch" class="mode-btn" data-mode="stopwatch">Stopwatch</button>
+              </div>
+            </div>
+
+            <div id="longTimerDisplay" class="timer-display long-hero-display">00:30:00</div>
+
+            <div id="longDurationWrap" class="long-setup-row">
+              <div class="preset-group">
+                <button class="long-preset-btn active" data-mins="30">30m</button>
+                <button class="long-preset-btn" data-mins="60">1h</button>
+                <button class="long-preset-btn" data-mins="90">1.5h</button>
+                <button class="long-preset-btn" data-mins="120">2h</button>
+                <button class="long-preset-btn" data-mins="180">3h</button>
+              </div>
+              <div class="inline-duration">
+                <input id="longHoursInput" type="number" min="0" max="24" value="0" class="num-input" title="Hours" />
+                <span class="unit">h</span>
+                <input id="longMinutesInput" type="number" min="0" max="59" value="30" class="num-input" title="Minutes" />
+                <span class="unit">m</span>
+              </div>
+            </div>
+
+            <div class="long-actions">
+              <button id="longStartPauseBtn" class="btn btn-accent">Start</button>
+              <button id="longResetBtn" class="btn btn-ghost">Reset</button>
+              <button id="logTimeBtn" class="btn btn-ghost" title="Add elapsed session time to today's notebook">+ Log to Today</button>
+            </div>
+          </section>
+
+          <section class="card finished-card" aria-label="Finished References">
+            <div class="card-header">
+              <h2>Finished List <span id="finishedCountBadge" class="count-pill">0</span></h2>
+            </div>
+            <div class="finished-toolbar">
+              <input type="text" id="finishedSearchInput" class="text-input" placeholder="Search finished names..." />
+            </div>
+            <div class="manual-add-row">
+              <input type="text" id="manualFinishInput" class="text-input" placeholder="Add name manually..." />
+              <button id="manualFinishAddBtn" class="btn btn-ghost btn-sm">Add</button>
+            </div>
+            <ul id="finishedList" class="item-list grow-list"></ul>
+          </section>
+        </div>
+
+        <!-- Right Column: Daily Notebook -->
+        <section class="card notebook-card" aria-label="Daily Notebook">
+          <div class="card-header">
+            <h2>Daily Notebook</h2>
+            <span id="totalPracticeStat" class="muted-stat">0 min total</span>
+          </div>
+
           <div class="note-header">
             <div class="field-group">
               <label for="noteDateInput">Date</label>
@@ -162,24 +208,11 @@
           <div class="history-section">
             <div class="section-header">
               <span>Saved Days</span>
-              <span id="totalPracticeStat" class="muted-stat">0 min total</span>
             </div>
             <ul id="noteHistoryList" class="item-list"></ul>
           </div>
-        </div>
-
-        <!-- Finished List Panel -->
-        <div class="tab-panel" id="tab-finished">
-          <div class="finished-toolbar">
-            <input type="text" id="finishedSearchInput" class="text-input" placeholder="Search finished names..." />
-          </div>
-          <div class="manual-add-row">
-            <input type="text" id="manualFinishInput" class="text-input" placeholder="Add name manually..." />
-            <button id="manualFinishAddBtn" class="btn btn-ghost btn-sm">Add</button>
-          </div>
-          <ul id="finishedList" class="item-list grow-list"></ul>
-        </div>
-      </aside>
+        </section>
+      </div>
     </main>
   </div>
 

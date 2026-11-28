@@ -13,7 +13,8 @@
     notes: {}     // { "YYYY-MM-DD": { practiceMinutes: 0, text: "", updatedAt: "..." } }
   };
 
-  // --- Reference Slideshow State ---
+  // --- View & Reference Slideshow State ---
+  let activeView = 'references'; // 'references' | 'session'
   let allImages = [];       // [{ name, subfolder, getFile: () => Promise<File> }]
   let activeQueue = [];     // Filtered & optionally shuffled subset of allImages
   let currentIndex = -1;
@@ -31,7 +32,7 @@
     lastTick: 0
   };
 
-  // --- Timer 2: Long Session Timer (Independent) ---
+  // --- Timer 2: Long Session Timer (Independent, supports Hours + Minutes) ---
   const longTimer = {
     mode: 'countdown', // 'countdown' | 'stopwatch'
     targetMs: 30 * 60 * 1000,
@@ -50,29 +51,19 @@
   // --- DOM Elements ---
   const $ = (id) => document.getElementById(id);
   const el = {
-    appShell: $('appShell'),
+    mainTabBtns: Array.from(document.querySelectorAll('.main-tab-btn')),
+    viewPanels: {
+      references: $('view-references'),
+      session: $('view-session')
+    },
+    miniSessionPill: $('miniSessionPill'),
+    miniLongDisplay: $('miniLongDisplay'),
+    miniLongState: $('miniLongState'),
+    // Folder & Stage
     pickFolderBtn: $('pickFolderBtn'),
     emptyPickFolderBtn: $('emptyPickFolderBtn'),
     fallbackFolderInput: $('fallbackFolderInput'),
     subfolderSelect: $('subfolderSelect'),
-    // Long timer
-    longModeCountdown: $('longModeCountdown'),
-    longModeStopwatch: $('longModeStopwatch'),
-    longDurationWrap: $('longDurationWrap'),
-    longMinutesInput: $('longMinutesInput'),
-    longTimerDisplay: $('longTimerDisplay'),
-    longStartPauseBtn: $('longStartPauseBtn'),
-    longResetBtn: $('longResetBtn'),
-    logTimeBtn: $('logTimeBtn'),
-    // Topbar right
-    linkJsonBtn: $('linkJsonBtn'),
-    syncDot: $('syncDot'),
-    syncLabel: $('syncLabel'),
-    exportJsonBtn: $('exportJsonBtn'),
-    importJsonBtn: $('importJsonBtn'),
-    importJsonInput: $('importJsonInput'),
-    toggleSidebarBtn: $('toggleSidebarBtn'),
-    // Stage
     imageCounter: $('imageCounter'),
     currentFileName: $('currentFileName'),
     markFinishedBtn: $('markFinishedBtn'),
@@ -92,12 +83,25 @@
     intervalPlayPauseBtn: $('intervalPlayPauseBtn'),
     shuffleCheck: $('shuffleCheck'),
     hideFinishedCheck: $('hideFinishedCheck'),
-    // Sidebar
-    tabBtns: Array.from(document.querySelectorAll('.tab-btn')),
-    tabPanels: {
-      notebook: $('tab-notebook'),
-      finished: $('tab-finished')
-    },
+    // Long timer (Hours + Minutes)
+    longModeCountdown: $('longModeCountdown'),
+    longModeStopwatch: $('longModeStopwatch'),
+    longDurationWrap: $('longDurationWrap'),
+    longPresetBtns: Array.from(document.querySelectorAll('.long-preset-btn')),
+    longHoursInput: $('longHoursInput'),
+    longMinutesInput: $('longMinutesInput'),
+    longTimerDisplay: $('longTimerDisplay'),
+    longStartPauseBtn: $('longStartPauseBtn'),
+    longResetBtn: $('longResetBtn'),
+    logTimeBtn: $('logTimeBtn'),
+    // Topbar right
+    linkJsonBtn: $('linkJsonBtn'),
+    syncDot: $('syncDot'),
+    syncLabel: $('syncLabel'),
+    exportJsonBtn: $('exportJsonBtn'),
+    importJsonBtn: $('importJsonBtn'),
+    importJsonInput: $('importJsonInput'),
+    // Notebook & Finished
     finishedCountBadge: $('finishedCountBadge'),
     noteDateInput: $('noteDateInput'),
     noteMinutesInput: $('noteMinutesInput'),
@@ -120,14 +124,15 @@
     return `${y}-${m}-${day}`;
   }
 
-  function formatMs(ms) {
+  function formatMs(ms, alwaysShowHours = false) {
     const totalSec = Math.max(0, Math.ceil(ms / 1000));
     const hrs = Math.floor(totalSec / 3600);
     const mins = Math.floor((totalSec % 3600) / 60);
     const secs = totalSec % 60;
+    const hh = String(hrs).padStart(2, '0');
     const mm = String(mins).padStart(2, '0');
     const ss = String(secs).padStart(2, '0');
-    return hrs > 0 ? `${hrs}:${mm}:${ss}` : `${mm}:${ss}`;
+    return (alwaysShowHours || hrs > 0) ? `${hh}:${mm}:${ss}` : `${mm}:${ss}`;
   }
 
   function isImageFile(filename) {
@@ -141,6 +146,14 @@
     el.toast.classList.add('show');
     clearTimeout(toastTimerId);
     toastTimerId = setTimeout(() => el.toast.classList.remove('show'), 2400);
+  }
+
+  function switchMainView(view) {
+    activeView = view;
+    el.mainTabBtns.forEach((btn) => btn.classList.toggle('active', btn.dataset.view === view));
+    Object.entries(el.viewPanels).forEach(([k, panel]) => {
+      panel.classList.toggle('active', k === view);
+    });
   }
 
   function playChime(type = 'interval') {
@@ -304,7 +317,7 @@
         updateMarkFinishedButton();
       }
     } catch {
-      // If empty or invalid JSON, we'll overwrite with current appData on next save
+      // Overwrite on next save
     }
   }
 
@@ -314,7 +327,6 @@
       return;
     }
 
-    // If we already have a stored handle needing permission, request it first
     if (linkedFileHandle && el.syncDot.classList.contains('needs-reconnect')) {
       try {
         const perm = await linkedFileHandle.requestPermission({ mode: 'readwrite' });
@@ -337,7 +349,6 @@
           accept: { 'application/json': ['.json'] }
         }]
       });
-      // If user picked an existing non-empty JSON file, load it first instead of wiping
       try {
         const existingFile = await handle.getFile();
         if (existingFile.size > 0) {
@@ -353,7 +364,7 @@
           }
         }
       } catch {
-        // New file or unreadable
+        // New file
       }
 
       linkedFileHandle = handle;
@@ -403,7 +414,6 @@
         return;
       } catch (err) {
         if (err.name === 'AbortError') return;
-        // Fallback below if blocked
       }
     }
     el.fallbackFolderInput.value = '';
@@ -597,7 +607,7 @@
   }
 
   function renderIntervalTimerUI() {
-    el.intervalTimerDisplay.textContent = formatMs(intervalTimer.remainingMs);
+    el.intervalTimerDisplay.textContent = formatMs(intervalTimer.remainingMs, false);
     el.intervalTimerDisplay.classList.toggle('warning', intervalTimer.running && intervalTimer.remainingMs <= 10000);
     const pct = intervalTimer.durationMs > 0
       ? ((intervalTimer.durationMs - intervalTimer.remainingMs) / intervalTimer.durationMs) * 100
@@ -605,7 +615,31 @@
     el.intervalProgressBar.style.width = `${Math.max(0, Math.min(100, pct))}%`;
   }
 
-  // --- Timer 2: Long Session Timer ---
+  // --- Timer 2: Long Session Timer (Hours + Minutes) ---
+  function setLongDurationMins(totalMins) {
+    const safeMins = Math.max(1, Math.min(24 * 60 + 59, Math.round(totalMins)));
+    const hrs = Math.floor(safeMins / 60);
+    const mins = safeMins % 60;
+
+    el.longHoursInput.value = hrs;
+    el.longMinutesInput.value = mins;
+    longTimer.targetMs = safeMins * 60 * 1000;
+
+    el.longPresetBtns.forEach((btn) => {
+      btn.classList.toggle('active', Number(btn.dataset.mins) === safeMins);
+    });
+
+    if (!longTimer.running && longTimer.elapsedMs === 0) {
+      renderLongTimerUI();
+    } else {
+      // Allow adjusting target while paused/running without breaking elapsed time
+      if (longTimer.elapsedMs < longTimer.targetMs) {
+        longTimer.completedNotified = false;
+      }
+      renderLongTimerUI();
+    }
+  }
+
   function setLongMode(mode) {
     longTimer.mode = mode;
     longTimer.running = false;
@@ -631,6 +665,7 @@
       longTimer.lastTick = performance.now();
       el.longStartPauseBtn.textContent = 'Pause';
     }
+    renderLongTimerUI();
   }
 
   function resetLongTimer() {
@@ -642,22 +677,33 @@
   }
 
   function renderLongTimerUI() {
+    let text;
+    let warn = false;
     if (longTimer.mode === 'countdown') {
       const rem = Math.max(0, longTimer.targetMs - longTimer.elapsedMs);
-      el.longTimerDisplay.textContent = formatMs(rem);
-      el.longTimerDisplay.classList.toggle('warning', longTimer.running && rem <= 60000);
+      text = formatMs(rem, true);
+      warn = longTimer.running && rem <= 60000;
     } else {
-      el.longTimerDisplay.textContent = formatMs(longTimer.elapsedMs);
-      el.longTimerDisplay.classList.remove('warning');
+      text = formatMs(longTimer.elapsedMs, true);
     }
+
+    el.longTimerDisplay.textContent = text;
+    el.longTimerDisplay.classList.toggle('warning', warn);
+
+    // Sync topbar mini status pill
+    el.miniLongDisplay.textContent = text;
+    el.miniSessionPill.classList.toggle('running', longTimer.running);
+    el.miniLongState.textContent = longTimer.running
+      ? 'Running'
+      : (longTimer.elapsedMs > 0 ? 'Paused' : 'Ready');
   }
 
   function logLongTimerToToday() {
-    const mins = Math.max(1, Math.round(longTimer.elapsedMs / 60000));
     if (longTimer.elapsedMs < 5000) {
       showToast('Run the session timer first to log time.');
       return;
     }
+    const mins = Math.max(1, Math.round(longTimer.elapsedMs / 60000));
     const today = todayKey();
     const existing = appData.notes[today] || { practiceMinutes: 0, text: '', updatedAt: '' };
     existing.practiceMinutes = (Number(existing.practiceMinutes) || 0) + mins;
@@ -696,7 +742,7 @@
         if (!longTimer.completedNotified) {
           longTimer.completedNotified = true;
           playChime('long');
-          showToast('Session timer complete! Click "+ Log" to save to today\'s note.');
+          showToast('Session timer complete! Click "+ Log to Today" to save.');
         }
       }
       renderLongTimerUI();
@@ -788,13 +834,8 @@
   }
 
   // --- Daily Notebook ---
-  function renderNotebook() {
+  function renderNotebookHistoryOnly() {
     const dateKey = el.noteDateInput.value || todayKey();
-    const entry = appData.notes[dateKey] || { practiceMinutes: 0, text: '' };
-    el.noteMinutesInput.value = entry.practiceMinutes || 0;
-    el.noteTextInput.value = entry.text || '';
-
-    // Render history list
     const keys = Object.keys(appData.notes).sort((a, b) => b.localeCompare(a));
     let totalMins = 0;
     el.noteHistoryList.innerHTML = '';
@@ -847,6 +888,14 @@
     el.totalPracticeStat.textContent = totalMins >= 60 ? `${totalMins} min (${hrs}h)` : `${totalMins} min total`;
   }
 
+  function renderNotebook() {
+    const dateKey = el.noteDateInput.value || todayKey();
+    const entry = appData.notes[dateKey] || { practiceMinutes: 0, text: '' };
+    el.noteMinutesInput.value = entry.practiceMinutes || 0;
+    el.noteTextInput.value = entry.text || '';
+    renderNotebookHistoryOnly();
+  }
+
   function saveCurrentNote() {
     const dateKey = el.noteDateInput.value || todayKey();
     const mins = Math.max(0, Number(el.noteMinutesInput.value) || 0);
@@ -863,38 +912,6 @@
     }
     persistData(false);
     renderNotebookHistoryOnly();
-  }
-
-  function renderNotebookHistoryOnly() {
-    // Re-render history & stats without disrupting textarea focus/cursor
-    const dateKey = el.noteDateInput.value || todayKey();
-    const keys = Object.keys(appData.notes).sort((a, b) => b.localeCompare(a));
-    let totalMins = 0;
-    el.noteHistoryList.innerHTML = '';
-
-    for (const k of keys) {
-      const n = appData.notes[k];
-      totalMins += Number(n.practiceMinutes) || 0;
-      const li = document.createElement('li');
-      li.className = `item-row clickable ${k === dateKey ? 'active-date' : ''}`;
-      li.addEventListener('click', () => {
-        el.noteDateInput.value = k;
-        renderNotebook();
-      });
-      const main = document.createElement('div');
-      main.className = 'item-main';
-      const title = document.createElement('div');
-      title.className = 'item-title';
-      title.textContent = `${k}  ·  ${n.practiceMinutes || 0} min`;
-      const sub = document.createElement('div');
-      sub.className = 'item-sub';
-      sub.textContent = (n.text || '(No notes)').replace(/\s+/g, ' ');
-      main.append(title, sub);
-      li.append(main);
-      el.noteHistoryList.appendChild(li);
-    }
-    const hrs = (totalMins / 60).toFixed(1);
-    el.totalPracticeStat.textContent = totalMins >= 60 ? `${totalMins} min (${hrs}h)` : `${totalMins} min total`;
   }
 
   // --- Export / Import JSON ---
@@ -930,6 +947,13 @@
 
   // --- Event Bindings ---
   function bindEvents() {
+    // Main tabs & mini pill
+    el.mainTabBtns.forEach((btn) => {
+      btn.addEventListener('click', () => switchMainView(btn.dataset.view));
+    });
+    el.miniSessionPill.addEventListener('click', () => switchMainView('session'));
+
+    // Folder
     el.pickFolderBtn.addEventListener('click', pickFolder);
     el.emptyPickFolderBtn.addEventListener('click', pickFolder);
     el.fallbackFolderInput.addEventListener('change', (e) => {
@@ -972,22 +996,24 @@
       el.chimeBtn.classList.toggle('active', chimeEnabled);
     });
 
-    // Long timer controls
+    // Long timer controls (Hours + Minutes + Presets)
     el.longModeCountdown.addEventListener('click', () => setLongMode('countdown'));
     el.longModeStopwatch.addEventListener('click', () => setLongMode('stopwatch'));
-    el.longMinutesInput.addEventListener('change', () => {
-      const mins = Math.max(1, Math.min(600, Number(el.longMinutesInput.value) || 30));
-      el.longMinutesInput.value = mins;
-      longTimer.targetMs = mins * 60 * 1000;
-      if (!longTimer.running && longTimer.elapsedMs === 0) {
-        renderLongTimerUI();
-      }
+    el.longPresetBtns.forEach((btn) => {
+      btn.addEventListener('click', () => setLongDurationMins(Number(btn.dataset.mins)));
     });
+    const onLongDurationChange = () => {
+      const h = Math.max(0, Math.min(24, Number(el.longHoursInput.value) || 0));
+      const m = Math.max(0, Math.min(59, Number(el.longMinutesInput.value) || 0));
+      setLongDurationMins(h * 60 + m);
+    };
+    el.longHoursInput.addEventListener('change', onLongDurationChange);
+    el.longMinutesInput.addEventListener('change', onLongDurationChange);
     el.longStartPauseBtn.addEventListener('click', toggleLongTimer);
     el.longResetBtn.addEventListener('click', resetLongTimer);
     el.logTimeBtn.addEventListener('click', logLongTimerToToday);
 
-    // Sync & sidebar
+    // Sync
     el.linkJsonBtn.addEventListener('click', handleLinkJsonClick);
     el.exportJsonBtn.addEventListener('click', exportJson);
     el.importJsonBtn.addEventListener('click', () => {
@@ -995,20 +1021,6 @@
       el.importJsonInput.click();
     });
     el.importJsonInput.addEventListener('change', (e) => importJsonFile(e.target.files?.[0]));
-    el.toggleSidebarBtn.addEventListener('click', () => {
-      el.appShell.classList.toggle('sidebar-collapsed');
-    });
-
-    // Sidebar tabs
-    el.tabBtns.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const target = btn.dataset.tab;
-        el.tabBtns.forEach((b) => b.classList.toggle('active', b === btn));
-        Object.entries(el.tabPanels).forEach(([k, panel]) => {
-          panel.classList.toggle('active', k === target);
-        });
-      });
-    });
 
     // Notebook inputs
     el.noteDateInput.addEventListener('change', renderNotebook);
@@ -1033,10 +1045,11 @@
       if (e.key === 'Enter') addManual();
     });
 
-    // Keyboard shortcuts (ignored when typing in inputs/textarea)
+    // Keyboard shortcuts (only active on References tab & when not typing)
     window.addEventListener('keydown', (e) => {
       const tag = document.activeElement?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (activeView !== 'references') return;
       if (e.code === 'Space') {
         e.preventDefault();
         toggleIntervalTimer();

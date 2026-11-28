@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sketch-helper-v1';
+const CACHE_NAME = 'sketch-helper-v2';
 const ASSETS = [
   './',
   './index.html',
