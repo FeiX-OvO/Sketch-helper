@@ -538,6 +538,10 @@ html, body {
   .session-grid {
     grid-template-columns: 1fr;
     height: auto;
+    flex: 0 0 auto;
+  }
+  .session-left, .session-grid .card {
+    flex: 0 0 auto;
   }
 }
 

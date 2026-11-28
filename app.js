@@ -3,6 +3,7 @@
 
   const IMAGE_EXTS = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp', '.avif']);
   const STORAGE_KEY = 'sketch_helper_data_v1';
+  const LONG_TIMER_KEY = 'sketch_helper_long_timer_v1';
   const IDB_NAME = 'sketch_helper_handles';
   const IDB_STORE = 'handles';
 
@@ -32,15 +33,59 @@
     lastTick: 0
   };
 
-  // --- Timer 2: Long Session Timer (Independent, supports Hours + Minutes) ---
+  // --- Timer 2: Long Session Timer (Independent, supports Hours + Minutes, auto-saved) ---
   const longTimer = {
     mode: 'countdown', // 'countdown' | 'stopwatch'
     targetMs: 30 * 60 * 1000,
     elapsedMs: 0,
     running: false,
     lastTick: 0,
-    completedNotified: false
+    completedNotified: false,
+    lastSavedAt: 0
   };
+
+  function saveLongTimerState() {
+    try {
+      localStorage.setItem(LONG_TIMER_KEY, JSON.stringify({
+        mode: longTimer.mode,
+        targetMs: longTimer.targetMs,
+        elapsedMs: longTimer.elapsedMs,
+        completedNotified: longTimer.completedNotified
+      }));
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  function loadLongTimerState() {
+    try {
+      const raw = localStorage.getItem(LONG_TIMER_KEY);
+      if (!raw) return;
+      const saved = JSON.parse(raw);
+      if (!saved || typeof saved !== 'object') return;
+      longTimer.mode = saved.mode === 'stopwatch' ? 'stopwatch' : 'countdown';
+      longTimer.targetMs = Math.max(60 * 1000, Number(saved.targetMs) || 30 * 60 * 1000);
+      longTimer.elapsedMs = Math.max(0, Number(saved.elapsedMs) || 0);
+      longTimer.completedNotified = Boolean(saved.completedNotified);
+      longTimer.running = false; // Always restore paused at breakpoint
+
+      const totalMins = Math.round(longTimer.targetMs / 60000);
+      el.longHoursInput.value = Math.floor(totalMins / 60);
+      el.longMinutesInput.value = totalMins % 60;
+      el.longPresetBtns.forEach((btn) => {
+        btn.classList.toggle('active', Number(btn.dataset.mins) === totalMins);
+      });
+      el.longModeCountdown.classList.toggle('active', longTimer.mode === 'countdown');
+      el.longModeStopwatch.classList.toggle('active', longTimer.mode === 'stopwatch');
+      el.longDurationWrap.classList.toggle('hidden', longTimer.mode === 'stopwatch');
+
+      const hasBreakpoint = longTimer.elapsedMs > 0 &&
+        !(longTimer.mode === 'countdown' && longTimer.elapsedMs >= longTimer.targetMs);
+      el.longStartPauseBtn.textContent = hasBreakpoint ? 'Resume' : 'Start';
+    } catch {
+      // Start with defaults on parse error
+    }
+  }
 
   // --- File Sync State ---
   let linkedFileHandle = null;
@@ -638,6 +683,7 @@
       }
       renderLongTimerUI();
     }
+    saveLongTimerState();
   }
 
   function setLongMode(mode) {
@@ -650,6 +696,7 @@
     el.longDurationWrap.classList.toggle('hidden', mode === 'stopwatch');
     el.longStartPauseBtn.textContent = 'Start';
     renderLongTimerUI();
+    saveLongTimerState();
   }
 
   function toggleLongTimer() {
@@ -666,6 +713,7 @@
       el.longStartPauseBtn.textContent = 'Pause';
     }
     renderLongTimerUI();
+    saveLongTimerState();
   }
 
   function resetLongTimer() {
@@ -674,6 +722,7 @@
     longTimer.completedNotified = false;
     el.longStartPauseBtn.textContent = 'Start';
     renderLongTimerUI();
+    saveLongTimerState();
   }
 
   function renderLongTimerUI() {
@@ -744,6 +793,10 @@
           playChime('long');
           showToast('Session timer complete! Click "+ Log to Today" to save.');
         }
+        saveLongTimerState();
+      } else if (now - longTimer.lastSavedAt >= 3000) {
+        longTimer.lastSavedAt = now;
+        saveLongTimerState();
       }
       renderLongTimerUI();
     }
@@ -1070,6 +1123,7 @@
   // --- Init ---
   function init() {
     loadLocalData();
+    loadLongTimerState();
     el.noteDateInput.value = todayKey();
     renderNotebook();
     renderFinishedList();
@@ -1077,6 +1131,11 @@
     renderLongTimerUI();
     bindEvents();
     tryRestoreLinkedJsonHandle();
+
+    window.addEventListener('beforeunload', saveLongTimerState);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') saveLongTimerState();
+    });
 
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       navigator.serviceWorker.register('./sw.js').catch(() => {});
